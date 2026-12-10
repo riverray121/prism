@@ -1,6 +1,8 @@
 // Lab command dispatch (see docs/milestone-8-show-lab/design.md, Lab).
 //   generate --run NAME [--library eval-library] [--room lab/rooms/demo-room.json]
 //            [--algorithms v1-baseline,v2-ranked] [--palette blue] [--songs q1,q2]
+//   reshow --library library --algorithm ID [--songs q1,q2]
+//          (writes the library: regenerate, render and stage every published show)
 //   report --run NAME
 //   render --run NAME [--songs q1,q2] [--seconds N|full] [--size 960x540]
 //          [--width 1280] [--max-mib 28|none] [--only ID]
@@ -46,6 +48,16 @@ export async function main(argv: string[]): Promise<void> {
       songs: f.songs ? f.songs.split(",") : undefined,
     });
     console.log(`report: ${report(runDir)}`);
+  } else if (cmd === "reshow") {
+    const { reshow } = await import("./reshow");
+    const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+    reshow({
+      library: resolve(f.library ?? "eval-library"),
+      algorithm: f.algorithm,
+      backupDir: resolve("eval-runs", "backups", stamp),
+      staged: resolve("eval-runs", `reshow-${stamp}.json`),
+      songs: f.songs ? f.songs.split(",") : undefined,
+    });
   } else if (cmd === "trace") {
     const { trace } = await import("./trace");
     trace(runDir, f.song, f.alg, resolve(f.out ?? "trace.json"));

@@ -5,6 +5,7 @@ and analyze them into a library folder without the app.
     uv run python -m sidecar.lab --library eval-library add FILE --artist A --title T
     uv run python -m sidecar.lab --library eval-library analyze [--all-models]
     uv run python -m sidecar.lab --library eval-library list
+    uv run python -m sidecar.lab --library library publish STAGED.json
 
 ``--library`` points every storage path at that folder, so the app's own
 ``library/`` is never read or written. ``analyze`` runs the same worker stages
@@ -12,6 +13,7 @@ as the app, one song at a time, until the queue is empty.
 """
 
 import argparse
+import json
 import logging
 import shutil
 import sys
@@ -90,6 +92,24 @@ def analyze(all_models: bool) -> None:
         worker._process(song, lambda: None)
 
 
+def publish(staged: Path) -> None:
+    """Upload shows staged by `pnpm lab reshow`, one by one, through the same
+    path as the app's Publish (companion.publish). A failure is logged and
+    the rest continue."""
+    from . import companion
+
+    items = json.loads(staged.read_text())
+    failed = 0
+    for i, item in enumerate(items, 1):
+        try:
+            companion.publish(item["song_id"], item["manifest"])
+            log.info("published %d/%d %s", i, len(items), item["title"])
+        except Exception:
+            failed += 1
+            log.exception("publish failed: %s", item["title"])
+    log.info("published %d, failed %d", len(items) - failed, failed)
+
+
 def list_songs() -> None:
     with library.connect() as con:
         for r in library.list_songs(con):
@@ -109,6 +129,8 @@ def main(argv: list[str] | None = None) -> None:
     p_an = sub.add_parser("analyze")
     p_an.add_argument("--all-models", action="store_true")
     sub.add_parser("list")
+    p_pub = sub.add_parser("publish")
+    p_pub.add_argument("staged", type=Path)
     args = parser.parse_args(argv)
 
     logging.basicConfig(
@@ -123,6 +145,8 @@ def main(argv: list[str] | None = None) -> None:
         add(args.file.resolve(), args.artist, args.title)
     elif args.cmd == "analyze":
         analyze(args.all_models)
+    elif args.cmd == "publish":
+        publish(args.staged.resolve())
     else:
         list_songs()
 
