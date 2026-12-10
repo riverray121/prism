@@ -127,3 +127,27 @@ v5 is v4 with these changes, made after running the lab corpus:
 - **Level floor 0.03.** A stem whose median level is under 3 % of the mix's (about −30 dB) is separation bleed, even though peak normalization makes its envelope look full. An example is the htdemucs "vocals" of a drums-only song.
 - **Window presence.** Presence is the fraction of 2 s windows whose peak exceeds 10 % of p99, with a floor of 0.4. A kick on every beat is present all song, where per-frame presence rejected it.
 - **Flash level floor.** In the output check, pulse and accent lights need a mean level of only 0.03, since flashes on sparse hits are dark between hits.
+
+## Motion matched to the song (`v6-musical`)
+
+v6 is v5's measures, rejection and placement, with every light's motion bounded by the song's own.
+
+- **Mix motion.** Moves of more than 0.25 within 100 ms per minute, measured on the mix loudness through the swell transform (p5..p98, gamma 1.6, 150 ms smoothing, sampled at 20 Hz). It is about 15 on a still ballad, 120 on a mid-tempo song and 300 on a driving dance track.
+- **Style from mix motion.** `punch = clamp((motion - 30) / 220)` sets each program's motion:
+  - Swell smoothing runs from 0.35 s on smooth songs to 0.12 s on punchy ones, and gamma from 1.25 to 1.6.
+  - Flash attack runs from 120 ms to 20 ms, and pulse decay from 1.2 to 0.55 beat periods.
+  - Flash roles exist only when motion is at least 60.
+- **Jitter budget.** No light may make more hard jumps per minute than the mix motion number, with a minimum of 10. A hard jump is a rise of more than 0.4 within 100 ms, counted once per flash.
+- **Output check.** Every light is evaluated over the whole song at 20 Hz in neutral white.
+  - **Over budget:** the light's pick is softened. A flash becomes a swell, then smoothing grows by 60 % per step, up to two steps. A pick still over budget after that is rejected.
+  - **Inactive:** a light that changes by more than 0.15 in under 35 % of windows is rejected. The window runs from 3 s on smooth songs to 1 s on punchy ones, so a slow visible fade counts as active. The level floors are v5's.
+- **Candidates.** `mix.spectral_flux` and `mix.novelty` are left out: flux flickers on every transient and novelty barely moves.
+- **Extra lights.** Lights beyond the distinct picks play a bed: each pick in turn, as a swell one softness step slower, in the next palette color.
+
+Lab comparison over the 56 library songs and the 13 corpus songs. Jumps per minute here count every 100 ms step over 0.4 in either direction (lab `metrics.ts`); calm means mix motion under 80 (17 songs).
+
+| Algorithm     | Visible change | Inactive (1 s) | Still (3 s) | Jumps/min, calm songs | Jumps/min, driving songs | Distinctness |
+| ------------- | -------------- | -------------- | ----------- | --------------------- | ------------------------ | ------------ |
+| v1-baseline   | 0.64           | 0.99           | 0.48        | 25.0                  | 45.0                     | 0.68         |
+| v5-calibrated | 0.74           | 0.01           | 0.00        | 34.5                  | 70.8                     | 0.81         |
+| v6-musical    | 0.67           | 0.09           | 0.00        | 3.4                   | 48.3                     | 0.82         |

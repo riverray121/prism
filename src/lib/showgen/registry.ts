@@ -6,6 +6,7 @@ import { v2Ranked } from "$lib/showgen/algorithms/v2-ranked";
 import { v3Roles } from "$lib/showgen/algorithms/v3-roles";
 import { v4Verified } from "$lib/showgen/algorithms/v4-verified";
 import { v5Calibrated } from "$lib/showgen/algorithms/v5-calibrated";
+import { v6Musical } from "$lib/showgen/algorithms/v6-musical";
 import type { ShowAlgorithm, ShowInput, ShowResult } from "$lib/showgen/types";
 
 export const ALGORITHMS: ShowAlgorithm[] = [
@@ -14,6 +15,7 @@ export const ALGORITHMS: ShowAlgorithm[] = [
   v3Roles,
   v4Verified,
   v5Calibrated,
+  v6Musical,
 ];
 
 export const DEFAULT_ALGORITHM = "v1-baseline";

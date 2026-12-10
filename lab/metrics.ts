@@ -20,8 +20,35 @@ export interface ShowMetrics {
   // Mean over lights of the fraction of time inside dark runs (< 0.05) longer than 4 s.
   dark_time: number;
   mean_level: number;
-  // Per light, in light order: visible change and mean level.
-  per_light: { change: number; level: number }[];
+  // Mean over lights of hard jumps per minute: level moving by more than
+  // JUMP within 100 ms. High on a calm song means the show is jittery.
+  jumps_per_min: number;
+  // Lights that visibly change in under a quarter of seconds.
+  inactive_lights: number;
+  // Lights that visibly change in under a quarter of 3 s windows: still
+  // lights, not slow fades.
+  inactive_slow: number;
+  // Per light, in light order: visible change, mean level, jumps per minute.
+  per_light: { change: number; level: number; jumps: number }[];
+}
+
+export const JUMP = 0.4;
+
+// Share of `win`-frame windows whose level range exceeds 0.15.
+function windowChange(s: Float32Array, win: number): number {
+  let windows = 0;
+  let moving = 0;
+  for (let a = 0; a + win <= s.length; a += win) {
+    let lo = Infinity;
+    let hi = -Infinity;
+    for (let i = a; i < a + win; i++) {
+      lo = Math.min(lo, s[i]);
+      hi = Math.max(hi, s[i]);
+    }
+    windows++;
+    if (hi - lo > 0.15) moving++;
+  }
+  return windows ? moving / windows : 0;
 }
 
 // Per light, its level at METRIC_HZ over the song.
@@ -108,15 +135,27 @@ export function metricsFromSeries(
     return s.length ? darkFrames / s.length : 0;
   });
 
+  const jumps = series.map((s) => {
+    let n = 0;
+    for (let i = 2; i < s.length; i++)
+      if (Math.abs(s[i] - s[i - 2]) > JUMP) n++;
+    const minutes = s.length / hz / 60;
+    return minutes > 0 ? n / minutes : 0;
+  });
+
   return {
     visible_change: avg(change),
     distinctness: corrs.length ? 1 - avg(corrs.map((c) => Math.max(0, c))) : 1,
     beat_alignment: flashes ? onBeat / flashes : 0,
     dark_time: avg(dark),
     mean_level: avg(series.map((s) => avg(Array.from(s)))),
+    jumps_per_min: avg(jumps),
+    inactive_lights: change.filter((c) => c < 0.25).length,
+    inactive_slow: series.filter((s) => windowChange(s, 3 * hz) < 0.25).length,
     per_light: series.map((s, i) => ({
       change: change[i],
       level: avg(Array.from(s)),
+      jumps: jumps[i],
     })),
   };
 }

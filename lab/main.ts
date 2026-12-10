@@ -46,6 +46,16 @@ export async function main(argv: string[]): Promise<void> {
       songs: f.songs ? f.songs.split(",") : undefined,
     });
     console.log(`report: ${report(runDir)}`);
+  } else if (cmd === "trace") {
+    const { trace } = await import("./trace");
+    trace(runDir, f.song, f.alg, resolve(f.out ?? "trace.json"));
+  } else if (cmd === "stats") {
+    const { stats } = await import("./stats");
+    stats(
+      (f.runs ?? f.run ?? "latest")
+        .split(",")
+        .map((r) => resolve("eval-runs", r)),
+    );
   } else if (cmd === "report") {
     console.log(report(runDir));
   } else if (cmd === "render") {

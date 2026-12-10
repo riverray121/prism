@@ -8,6 +8,13 @@ import { v2Ranked } from "$lib/showgen/algorithms/v2-ranked";
 import { v3Roles } from "$lib/showgen/algorithms/v3-roles";
 import { v5Calibrated } from "$lib/showgen/algorithms/v5-calibrated";
 import {
+  lightMotion,
+  mixMotion,
+  songStyle,
+  v6Musical,
+} from "$lib/showgen/algorithms/v6-musical";
+import { songContext } from "$lib/showgen/select";
+import {
   lightActivity,
   MIN_ACTIVE,
   v4Verified,
@@ -440,5 +447,64 @@ describe("v5-calibrated", () => {
     )!;
     expect(bleed.picked).toBe(false);
     expect(bleed.reason).toMatch(/separation bleed/);
+  });
+});
+
+describe("v6-musical", () => {
+  // A calm song: every track a slow swell, the mix too.
+  function calmProfile(): Profile {
+    const p = profile();
+    const slow = (phase: number) =>
+      Float32Array.from(
+        { length: N },
+        (_, i) => 0.5 + 0.4 * Math.sin((2 * Math.PI * i) / (6 * HZ) + phase),
+      );
+    p.mix.rms = env(slow(0), 0.5);
+    p.stems = {
+      eng_a: {
+        vocals: { audio_file: "", features: { energy: env(slow(1), 0.2) } },
+        other: { audio_file: "", features: { energy: env(slow(2), 0.2) } },
+        bass: { audio_file: "", features: { energy: env(slow(3), 0.2) } },
+      },
+    };
+    return p;
+  }
+  const room: LightSpec[] = [
+    { id: "strobe", name: "strobe", kind: "strobe", pixelCount: 1 },
+    { id: "wash", name: "wash", kind: "wash", pixelCount: 1 },
+    { id: "strip", name: "strip", kind: "strip", pixelCount: 20 },
+    { id: "lamp", name: "lamp", kind: "lamp", pixelCount: 1 },
+  ];
+
+  it("rates a slow swell song smooth and a click track punchy", () => {
+    const calm = mixMotion(songContext(calmProfile()));
+    const punchy = mixMotion(songContext(profile()));
+    expect(calm).toBeLessThan(30);
+    expect(punchy).toBeGreaterThan(calm * 3);
+    expect(songStyle(calm).flashAllowed).toBe(false);
+  });
+
+  it("keeps every light of a calm song within its jitter budget and moving", () => {
+    const input = {
+      profile: calmProfile(),
+      lights: room,
+      palette: { id: "blue" },
+    };
+    const r = v6Musical.generate(input);
+    const budget = songStyle(mixMotion(songContext(input.profile))).budget;
+    expect(r.report.picks.every((p) => p.role === "swell")).toBe(true);
+    for (const [, m] of lightMotion(input, r, 3)) {
+      expect(m.jumps).toBeLessThanOrEqual(budget);
+      expect(m.active).toBeGreaterThan(0.2);
+    }
+  });
+
+  it("still flashes on a punchy song", () => {
+    const r = v6Musical.generate({
+      profile: profile(),
+      lights: room,
+      palette: { id: "blue" },
+    });
+    expect(r.report.picks.some((p) => p.role === "pulse")).toBe(true);
   });
 });

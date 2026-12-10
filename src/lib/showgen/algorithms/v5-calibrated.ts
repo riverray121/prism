@@ -22,7 +22,7 @@ export const WINDOW_PRESENCE_FLOOR = 0.4;
 // mean level: a kick or snare flash is dark between hits.
 export const FLASH_LEVEL_FLOOR = 0.03;
 
-function rejection(m: Record<string, number>): string | null {
+export function v5Rejection(m: Record<string, number>): string | null {
   if (m.window_presence < WINDOW_PRESENCE_FLOOR)
     return `active in under ${WINDOW_PRESENCE_FLOOR * 100}% of the song (window presence ${m.window_presence.toFixed(2)})`;
   if (m.level !== undefined && m.level < LEVEL_FLOOR)
@@ -46,7 +46,7 @@ export const v5Calibrated: ShowAlgorithm = {
     const measured = measureCandidates(enumerateCandidates(input.profile), ctx);
     for (const m of measured) {
       m.measures.window_presence = windowPresence(m.candidate.data, ctx.hz);
-      m.rejected = rejection(m.measures);
+      m.rejected = v5Rejection(m.measures);
       m.score = m.rejected ? 0 : score(m.measures);
     }
     applyVisibility(measured, ctx.hz);
