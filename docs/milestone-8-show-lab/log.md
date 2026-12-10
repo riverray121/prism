@@ -19,6 +19,8 @@ Development context for resuming work. Keep entries to one line. Not a changelog
 
 - Mac Mini production settings: `show_algorithm` v5-calibrated, engines htdemucs_ft only, drum sub-separation on (kick/snare/hi-hat candidates for about 2 extra minutes per song). Corpus picks by source (v5, 13 songs, 130 picks): mix 74, bs_roformer_sw 17, htdemucs_ft 15, htdemucs_6s 10, drum sub-stems 7, mel_band_roformer 5, bs_roformer 2.
 
+- v6-musical: lab stats over 69 songs showed v5 at 34.5 hard jumps a minute per light on calm songs; the jitter came from opposite-motion copies on extra lights, flashes on spectral flux, and percussive sources as swells. v6 bounds motion by the mix's own loudness motion. Production `show_algorithm` is v6-musical, and every published library show was regenerated with `pnpm lab reshow` and uploaded with `sidecar.lab publish`; the previous mapping docs are in `eval-runs/backups/`.
+
 ## Todo
 
 - [x] Slice 0 — Models
